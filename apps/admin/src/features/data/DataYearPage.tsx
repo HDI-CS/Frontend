@@ -30,6 +30,10 @@ import {
 
 import { DataPageProps } from '@/src/app/[type]/data/[year]/page';
 import DataDetailModal from '@/src/components/data/DataDetailModal';
+import {
+  INDUSTRY_CATEGORY_CONFIG,
+  VISUAL_CATEGORY_CONFIG,
+} from '@/src/config/adminCategoryConfig';
 import { useDatasetDownload } from '@/src/hooks/useDatasetDownload';
 import { compareDatasetRows } from '@/src/hooks/useDatasetSort';
 import useGridManager from '@/src/hooks/useGridManager';
@@ -56,16 +60,29 @@ const DataPage = <T extends 'VISUAL' | 'INDUSTRY'>({
 }: DataPageProps & { type: T }) => {
   // ── 현재 연도 폴더에서 보여줄 카테고리 탭 목록 ──────────────
 
+  // CATEGORY_MAP에 등록된 폴더는 등록한 순서 그대로 쓰고,
+  // 등록 안 된 새 폴더는 API 응답에 실제로 들어있는 카테고리를 탭으로 쓴다.
+  // (→ 새 폴더가 생겨도 프론트 배포 없이 보임. 단, 데이터가 0건인 빈 폴더는 탭이 없음)
   const categorieItem = useMemo(() => {
-    if (!yearName) return [];
+    const yearConfig = yearName ? CATEGORY_MAP[yearName] : undefined;
+    if (yearConfig) {
+      return type === 'VISUAL'
+        ? [...yearConfig.VISUAL]
+        : [...yearConfig.INDUSTRY];
+    }
 
-    const yearConfig = CATEGORY_MAP[yearName];
-    if (!yearConfig) return [];
-
-    return type === 'VISUAL'
-      ? [...yearConfig.VISUAL]
-      : [...yearConfig.INDUSTRY];
-  }, [yearName, type]);
+    // 백엔드 groupingBy는 순서가 보장되지 않으므로 config 선언 순서로 정렬
+    const order = Object.keys(
+      type === 'VISUAL' ? VISUAL_CATEGORY_CONFIG : INDUSTRY_CATEGORY_CONFIG
+    );
+    const rank = (name: string) => {
+      const i = order.indexOf(name);
+      return i === -1 ? order.length : i;
+    };
+    return categories
+      .map((c) => c.categoryName as CategoryByType[T])
+      .sort((a, b) => rank(a) - rank(b));
+  }, [yearName, type, categories]);
 
   const { orderBy, setOrderBy, sortType, setSortType } = useGridManager(type!);
   const [activeTab, setActiveTab] = useState<'grid' | 'gallery'>('grid');
