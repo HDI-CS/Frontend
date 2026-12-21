@@ -2,8 +2,6 @@
 
 import { Button } from '@/components/Button';
 import SurveyCard from '@/components/SurveyCard';
-import { ACTIVE_WEIGHT_EVALUATION_CATEGORIES } from '@/config/categoryConfig';
-import { EvaluationDomainType } from '@/config/productInfoConfig';
 import {
   SURVEY_STATUS_BUTTON_STYLES,
   SURVEY_STATUS_LABELS,
@@ -265,24 +263,13 @@ export default function InboxPage() {
   ).length;
   const totalSurveysCount = surveys.length;
 
-  const normalizedUserType = (
-    userType === 'VISUAL' || userType === 'INDUSTRY' ? userType : 'VISUAL'
-  ) as EvaluationDomainType;
-
-  const requiredWeightCategories: string[] = [
-    ...(ACTIVE_WEIGHT_EVALUATION_CATEGORIES[normalizedUserType] ?? []),
-  ];
-
   const weightEvaluationData = (weightedScoresData?.result ??
     []) as WeightedScoreResponse[];
 
-  const fallbackCategories: string[] = Array.from(
+  // 백엔드가 현재 차수에서 평가할 카테고리를 모두 내려준다.
+  const categoriesToConsider: string[] = Array.from(
     new Set(weightEvaluationData.map((score) => score.category))
   );
-  const categoriesToConsider: string[] =
-    requiredWeightCategories.length > 0
-      ? requiredWeightCategories
-      : fallbackCategories;
 
   const categoryStatusMap = categoriesToConsider.reduce(
     (acc, category) => {
@@ -293,8 +280,6 @@ export default function InboxPage() {
   );
 
   weightEvaluationData.forEach((score) => {
-    if (!categoriesToConsider.includes(score.category)) return;
-
     const total =
       score.score1 +
       score.score2 +

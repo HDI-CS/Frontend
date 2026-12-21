@@ -265,29 +265,6 @@ export const ALL_WEIGHT_CATEGORY_KEYS = [
   ...INDUSTRY_CATEGORY_KEYS,
 ];
 
-// ── ⚠️ 가중치평가 완료 판정용: "지금 활성화된" 카테고리만 ──
-//
-// VISUAL_CATEGORY_KEYS/INDUSTRY_CATEGORY_KEYS와는 다른 값입니다.
-// 위 두 값은 "존재했던 모든 카테고리"(스키마 검증용)이고,
-// 이 값은 "현재 차수에서 평가자가 실제로 채워야 하는" 카테고리만 담습니다.
-//
-// 새 차수를 오픈할 때마다 반드시 이 값을 갱신해야 합니다.
-// (백엔드에 "현재 활성 카테고리 목록" 조회 API가 생기면
-//  이 하드코딩은 API 응답 기반으로 대체 가능합니다.)
-
-export const ACTIVE_WEIGHT_EVALUATION_CATEGORIES = {
-  VISUAL: ['PACKAGE'] as const,
-  INDUSTRY: [
-    'COFFEE_MACHINE',
-    'COFFEE_MAKER',
-    'COFFEE_GRINDER',
-    'PRESSURE_RICE_COOKER',
-    'MULTI_COOKER',
-    'AIR_FRYER',
-    'MIXER',
-  ] as const,
-};
-
 // categoryConfig.ts에 추가
 
 export type WeightCategoryMeta = { id: string; name: string };

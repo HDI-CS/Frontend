@@ -8,10 +8,7 @@ import WeightEvaluationNavigation from '@/components/weight-evaluation/WeightEva
 import WeightEvaluationSuccess from '@/components/weight-evaluation/WeightEvaluationSuccess';
 import WeightEvaluationTable from '@/components/weight-evaluation/WeightEvaluationTable';
 
-import {
-  ACTIVE_WEIGHT_EVALUATION_CATEGORIES,
-  WEIGHT_CATEGORY_META,
-} from '@/config/categoryConfig';
+import { WEIGHT_CATEGORY_META } from '@/config/categoryConfig';
 import {
   useSubmitWeightedScores,
   useWeightedScores,
@@ -95,37 +92,6 @@ const getWeightEvaluationFactors = (type: 'visual' | 'industry') => {
   return baseFactors;
 };
 
-const getWeightEvaluationCategories = (
-  type: 'visual' | 'industry'
-): Array<{
-  id: string;
-  name: string;
-  weights: Record<string, number>;
-  responseId?: number;
-}> => {
-  const domain = type === 'visual' ? 'VISUAL' : 'INDUSTRY';
-
-  const emptyWeights: Record<string, number> = {
-    aesthetics: 0,
-    formative: 0,
-    originality: 0,
-    usability: 0,
-    functionality: 0,
-    ethics: 0,
-    economy: 0,
-    purpose: 0,
-  };
-
-  return ACTIVE_WEIGHT_EVALUATION_CATEGORIES[domain].map((apiCategory) => {
-    const meta = WEIGHT_CATEGORY_META[apiCategory]!; // 우리가 두 맵을 항상 같이 관리하니 안전
-    return {
-      id: meta.id,
-      name: meta.name,
-      weights: { ...emptyWeights },
-    };
-  });
-};
-
 const mapCategoryToApiCategory = (categoryId: string): ApiCategory => {
   const entry = Object.entries(WEIGHT_CATEGORY_META).find(
     ([, meta]) => meta.id === categoryId
@@ -138,52 +104,27 @@ const mapApiCategoryToCategoryId = (apiCategory: ApiCategory): string => {
 };
 
 // API 응답 데이터를 페이지 형식으로 변환하는 함수
-const transformApiDataToCategories = (
-  apiData: WeightedScoreResponse[],
-  evaluationType: 'visual' | 'industry'
-) => {
-  const initialCategories = getWeightEvaluationCategories(evaluationType);
-
-  // API 데이터가 없으면 초기 카테고리 반환
-  if (!apiData || apiData.length === 0) {
-    return initialCategories;
-  }
-  // API 데이터를 카테고리 형식으로 변환
-  // ( 수정 : 배열 요청 -> 배열이 아닌 카테고리 별로 별도의 객체 API 요청 )
-  const categoriesMap = new Map(
-    initialCategories.map((cat) => [
-      cat.id,
-      { ...cat, responseId: undefined as number | undefined },
-    ])
-  );
-
-  apiData.forEach((scoreData) => {
-    const categoryId = mapApiCategoryToCategoryId(scoreData.category);
-    const category = categoriesMap.get(categoryId);
-
-    if (category) {
-      const factorKeys = Object.keys(category.weights);
-
-      // 타입 안전성을 위해 각 키의 존재를 확인하며 할당
-      if (factorKeys.length >= 8) {
-        category.weights = {
-          [factorKeys[0]!]: scoreData.score1,
-          [factorKeys[1]!]: scoreData.score2,
-          [factorKeys[2]!]: scoreData.score3,
-          [factorKeys[3]!]: scoreData.score4,
-          [factorKeys[4]!]: scoreData.score5,
-          [factorKeys[5]!]: scoreData.score6,
-          [factorKeys[6]!]: scoreData.score7,
-          [factorKeys[7]!]: scoreData.score8,
-        };
-        // API 응답의 id를 responseId로 저장
-        category.responseId = scoreData.id;
-      }
-    }
-  });
-
-  return Array.from(categoriesMap.values());
-};
+// 평가할 카테고리는 백엔드가 현재 차수 기준으로 내려주므로 응답을 그대로 따른다.
+// (응답 순서는 보장되지 않아 id 순으로 정렬)
+const transformApiDataToCategories = (apiData: WeightedScoreResponse[]) =>
+  [...apiData]
+    .sort((a, b) => a.id - b.id)
+    .map((scoreData) => ({
+      id: mapApiCategoryToCategoryId(scoreData.category),
+      name:
+        WEIGHT_CATEGORY_META[scoreData.category]?.name ?? scoreData.category,
+      weights: {
+        aesthetics: scoreData.score1,
+        formative: scoreData.score2,
+        originality: scoreData.score3,
+        usability: scoreData.score4,
+        functionality: scoreData.score5,
+        ethics: scoreData.score6,
+        economy: scoreData.score7,
+        purpose: scoreData.score8,
+      },
+      responseId: scoreData.id,
+    }));
 
 // 가중치 데이터를 API 형식으로 변환하는 함수
 const transformWeightsToApiFormat = (
@@ -221,9 +162,6 @@ export default function WeightEvaluationPage() {
   const weightEvaluationFactors = getWeightEvaluationFactors(
     type as 'visual' | 'industry'
   );
-  const initialCategories = getWeightEvaluationCategories(
-    type as 'visual' | 'industry'
-  );
 
   const [categories, setCategories] = useState<
     Array<{
@@ -232,7 +170,7 @@ export default function WeightEvaluationPage() {
       weights: Record<string, number>;
       responseId?: number;
     }>
-  >(initialCategories || []);
+  >([]);
   const [validationErrors, setValidationErrors] = useState<
     Record<string, string>
   >({});
@@ -255,15 +193,9 @@ export default function WeightEvaluationPage() {
   // 가중치 데이터를 불러와서 초기화
   useEffect(() => {
     if (weightedScoresData?.result) {
-      const transformedCategories = transformApiDataToCategories(
-        weightedScoresData.result,
-        evaluationType
-      );
-      if (transformedCategories) {
-        setCategories(transformedCategories);
-      }
+      setCategories(transformApiDataToCategories(weightedScoresData.result));
     }
-  }, [weightedScoresData, evaluationType]);
+  }, [weightedScoresData]);
 
   // 가중치 변경 핸들러 - useCallback으로 최적화
   const handleWeightChange = useCallback(
@@ -310,7 +242,9 @@ export default function WeightEvaluationPage() {
 
   // 모든 카테고리가 유효한지 확인하는 메모이제이션된 값
   const isAllValid = useMemo(
-    () => categories.every((category) => validateWeights(category)),
+    () =>
+      categories.length > 0 &&
+      categories.every((category) => validateWeights(category)),
     [categories, validateWeights]
   );
 
@@ -362,10 +296,7 @@ export default function WeightEvaluationPage() {
   // 로딩 중일 때
   if (isLoadingWeightedScores) {
     const skeletonFactors = Array(8).fill(null);
-    const activeDomain = evaluationType === 'visual' ? 'VISUAL' : 'INDUSTRY';
-    const skeletonCategories = Array(
-      ACTIVE_WEIGHT_EVALUATION_CATEGORIES[activeDomain].length
-    ).fill(null);
+    const skeletonCategories = Array(3).fill(null);
 
     return (
       <div className="mx-auto h-full px-4 py-4 sm:px-6 lg:px-8">
