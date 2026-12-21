@@ -34,6 +34,9 @@ import ConfirmModal from './ConfirmModal';
 import SurveyTypeHeader from './SurveyTypeHeader';
 import Toast from './Toast';
 
+// ETC: surveyCode로 유형을 알 수 없는 문항
+type QuestionGroupKey = QuestionType | 'ETC';
+
 interface BrandSurveyProps {
   surveyId: string;
   detail: BrandSurveyDetailResponse;
@@ -359,7 +362,11 @@ export default function BrandSurvey({
   // const currentQualitativeValue =
   // detail.result.brandSurveyResponse?.textResponse?.response ||
   // qualitativeAnswer;
-  const isQualitativeValid = qualitativeAnswer.length >= 300;
+  // 정성 문항이 없는 설문은 정량 문항만으로 제출할 수 있다.
+  const hasQualitative = textSurveyId != null;
+  const isQualitativeValid = hasQualitative
+    ? qualitativeAnswer.length >= 300
+    : questions.length > 0;
 
   const category = brand?.visualDataCategory;
   const visualCategory = category as VisualCategory;
@@ -381,18 +388,18 @@ export default function BrandSurvey({
   }, [questions]);
 
   const groupedQuestions = useMemo(() => {
-    return questions.reduce<Record<QuestionType, BrandSurveyQuestion[]>>(
+    return questions.reduce<Record<QuestionGroupKey, BrandSurveyQuestion[]>>(
       (acc, question) => {
-        const type = getQuestionType(question?.surveyCode ?? '');
-
-        if (!type) return acc;
+        // 관리자 화면에서 추가한 문항은 surveyCode가 비어 있을 수 있다.
+        // 유형을 몰라도 문항은 반드시 보여준다.
+        const type = getQuestionType(question?.surveyCode ?? '') ?? 'ETC';
 
         if (!acc[type]) acc[type] = [];
         acc[type].push(question);
 
         return acc;
       },
-      {} as Record<QuestionType, ProductSurveyQuestion[]>
+      {} as Record<QuestionGroupKey, ProductSurveyQuestion[]>
     );
   }, [questions]);
 
@@ -406,9 +413,9 @@ export default function BrandSurvey({
       questions.filter((q) => {
         const key = String(q.surveyId);
         return (q.response && q.response > 0) || answers[key] !== undefined;
-      }).length + (isQualitativeValid ? 1 : 0);
+      }).length + (hasQualitative && isQualitativeValid ? 1 : 0);
 
-    const totalQuestions = questions.length + 1;
+    const totalQuestions = questions.length + (hasQualitative ? 1 : 0);
 
     const getBadgeText = () => {
       if (isSubmittedLocal && !isDirty)
@@ -531,12 +538,14 @@ export default function BrandSurvey({
                 <div className="flex flex-col gap-8">
                   {Object.entries(groupedQuestions).map(([type, group]) => (
                     <div key={type} className="flex flex-col gap-6">
-                      <div className="font-bold">
-                        <SurveyTypeHeader
-                          type={'visual'}
-                          category={type as QuestionType}
-                        />
-                      </div>
+                      {type !== 'ETC' && (
+                        <div className="font-bold">
+                          <SurveyTypeHeader
+                            type={'visual'}
+                            category={type as QuestionType}
+                          />
+                        </div>
+                      )}
                       <div className="flex flex-col gap-8 bg-gray-50">
                         {group.map((question) => {
                           const qId = String(question.surveyId);
@@ -574,13 +583,15 @@ export default function BrandSurvey({
                   ))}
                 </div>
                 {/* 정성평가 섹션 */}
-                <QualitativeEvaluation
-                  surveyId={surveyId}
-                  value={qualitativeAnswer}
-                  onChange={handleQualitativeChange}
-                  // onSave={handleQualitativeSave}
-                  // isSaving={isSavingQualitative}
-                />
+                {hasQualitative && (
+                  <QualitativeEvaluation
+                    surveyId={surveyId}
+                    value={qualitativeAnswer}
+                    onChange={handleQualitativeChange}
+                    // onSave={handleQualitativeSave}
+                    // isSaving={isSavingQualitative}
+                  />
+                )}
               </div>
             </div>
 
