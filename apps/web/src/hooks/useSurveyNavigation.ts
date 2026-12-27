@@ -17,14 +17,10 @@ export const useSurveyNavigation = () => {
   const { data: surveysData } = useSurveyProducts({ type: userType });
   const surveys = (surveysData?.result as SurveyResult[]) || [];
 
-  // 설문 목록을 responseId 순서대로 정렬
-  const sortedSurveys = [...surveys].sort((a, b) => {
-    // (기존) responseId를 숫자로 변환하여 비교
-    // (1차 수정) responseId -> dataId(number)
-    const aId = typeof a.dataId === 'bigint' ? Number(a.dataId) : a.dataId;
-    const bId = typeof b.dataId === 'bigint' ? Number(b.dataId) : b.dataId;
-    return aId - bId;
-  });
+  // 설문함 목록과 같은 순서로 이동하도록 API 응답 순서를 그대로 쓴다.
+  // (순서는 백엔드가 데이터 ID(originalId) 기준으로 정한다. 여기서 dataId로
+  // 다시 정렬하면 목록 순서와 이전/다음 이동 순서가 어긋난다.)
+  const sortedSurveys = surveys;
 
   // 현재 설문의 인덱스 찾기 (정렬된 배열에서 responseId로 비교)
   const currentIndex = sortedSurveys.findIndex((survey) => {
